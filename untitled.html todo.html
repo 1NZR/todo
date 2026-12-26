@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Менеджер задач</title>
+<style>
+body { font-family: Arial; background: #f4f6f8; display: flex; justify-content: center; padding: 40px; }
+.box { background: #fff; padding: 20px; width: 450px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,.1); }
+.row { display: flex; gap: 8px; margin-bottom: 12px; }
+input { flex: 1; padding: 8px; border: 1px solid #ccc; border-radius: 5px; }
+button { padding: 8px 12px; border: none; border-radius: 5px; cursor: pointer; background: #2563eb; color: #fff; }
+button.small { background: #ef4444; padding: 4px 8px; font-size: 12px; }
+button.gray { background: #64748b; }
+ul { list-style: none; padding: 0; }
+li { display: flex; justify-content: space-between; align-items: center; padding: 8px; border-bottom: 1px solid #eee; }
+li.done span { text-decoration: line-through; color: #999; }
+span { flex: 1; cursor: pointer; }
+body.dark { background: #0f172a; }
+body.dark .box { background: #1e293b; color: #e2e8f0; }
+body.dark input { background: #334155; color: #fff; border-color: #475569; }
+</style>
+</head>
+<body>
+<div class="box">
+<div class="row">
+<input id="inp" placeholder="Новая задача">
+<button id="add">Добавить</button>
+<button id="theme" class="gray">Тема</button>
+</div>
+
+<div class="row">
+<button class="gray" onclick="setFilter('all')">Все</button>
+<button class="gray" onclick="setFilter('active')">Активные</button>
+<button class="gray" onclick="setFilter('done')">Выполненные</button>
+</div>
+
+<ul id="list"></ul>
+
+<div class="row" style="justify-content:space-between">
+<span id="cnt">Активных: 0</span>
+<button class="gray" onclick="clearDone()">Очистить выполненные</button>
+</div>
+</div>
+
+<script>
+let tasks = JSON.parse(localStorage.getItem('tasks')) || [];
+let filter = localStorage.getItem('filter') || 'all';
+
+// Тема
+if (localStorage.getItem('theme') === 'dark') document.body.classList.add('dark');
+document.getElementById('theme').onclick = () => {
+document.body.classList.toggle('dark');
+localStorage.setItem('theme', document.body.classList.contains('dark') ? 'dark' : 'light');
+};
+
+// Звук удаления
+function beep() {
+const ctx = new AudioContext();
+const o = ctx.createOscillator(), g = ctx.createGain();
+o.frequency.value = 400;
+g.gain.setValueAtTime(0.1, ctx.currentTime);
+g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.15);
+o.connect(g); g.connect(ctx.destination);
+o.start(); o.stop(ctx.currentTime + 0.15);
+}
+
+function save() {
+localStorage.setItem('tasks', JSON.stringify(tasks));
+localStorage.setItem('filter', filter);
+}
+
+function setFilter(f) { filter = f; save(); render(); }
+
+function render() {
+const list = document.getElementById('list');
+list.innerHTML = '';
+let shown = tasks;
+if (filter === 'active') shown = tasks.filter(t => !t.done);
+if (filter === 'done') shown = tasks.filter(t => t.done);
+
+shown.forEach(t => {
+const li = document.createElement('li');
+if (t.done) li.className = 'done';
+
+const span = document.createElement('span');
+span.textContent = t.text;
+span.onclick = () => { t.done = !t.done; save(); render(); };
+span.ondblclick = () => {
+const v = prompt('Изменить задачу:', t.text);
+if (v && v.trim()) { t.text = v.trim(); save(); render(); }
+};
+
+const del = document.createElement('button');
+del.className = 'small';
+del.textContent = '×';
+del.onclick = () => {
+tasks = tasks.filter(x => x.id !== t.id);
+beep(); save(); render();
+};
+
+li.append(span, del);
+list.appendChild(li);
+});
+
+document.getElementById('cnt').textContent =
+'Активных: ' + tasks.filter(t => !t.done).length;
+}
+
+function clearDone() {
+const had = tasks.some(t => t.done);
+tasks = tasks.filter(t => !t.done);
+if (had) beep();
+save(); render();
+}
+
+document.getElementById('add').onclick = () => {
+const inp = document.getElementById('inp');
+if (!inp.value.trim()) return;
+tasks.push({ id: Date.now(), text: inp.value.trim(), done: false });
+inp.value = '';
+save(); render();
+};
+
+document.getElementById('inp').onkeydown = e => {
+if (e.key === 'Enter') document.getElementById('add').click();
+};
+
+render();
+</script>
+</body>
+</html>
